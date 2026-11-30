@@ -224,11 +224,13 @@ async function fetchTelemetry() {
             pid: item.pid || 0,
             cpu: item.cpu !== undefined ? parseFloat(item.cpu.toFixed(1)) : 0,
             memory: item.memory || 0,
+            anomaly_score: item.anomaly_score !== undefined ? item.anomaly_score : 0,
+            status: item.status || 'NORMAL',
             risk_level: item.risk_level || 'Low',
             reason: item.reason || 'No reason provided',
             recommended_action: item.recommended_action || 'No action needed',
-            recommended_action: item.recommended_action || 'No action needed',
-            confidence: item.confidence || null
+            confidence: item.confidence || null,
+            xai_explanation: item.xai_explanation || null
         };});
 
         // Update UI status to Online
@@ -318,6 +320,16 @@ function processIncomingData(data) {
                 ...anomaly,
                 timestamp: new Date().toLocaleTimeString()
             });
+            
+            if (anomaly.status === "HIGH RISK ANOMALY") {
+                const toast = document.createElement("div");
+                toast.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> High-risk anomaly detected: <strong>${anomaly.process}</strong>`;
+                toast.style = "position:fixed;top:80px;right:20px;background:var(--danger-red);color:white;padding:12px 24px;border-radius:8px;z-index:9999;box-shadow:0 10px 25px rgba(239,68,68,0.5);transform:translateX(100%);transition:transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); display:flex; align-items:center; gap:12px; font-weight:500;";
+                document.body.appendChild(toast);
+                setTimeout(() => toast.style.transform = "translateX(0)", 100);
+                setTimeout(() => { toast.style.transform = "translateX(110%)"; setTimeout(() => toast.remove(), 400); }, 5000);
+            }
+            
             if (state.alertHistory.length > 50) state.alertHistory.pop();
         }
     });
@@ -398,6 +410,21 @@ window.handleActionClick = function (e, actionType, id) {
 
     if (actionType === 'details') {
         openSidePanel(item);
+    } else if (actionType === 'terminate') {
+        const key = `${item.system_id}_${item.process}`;
+        if (state.monitored[key]) delete state.monitored[key];
+        state.ignored[key] = { sys: item.system_id, proc: item.process }; // Simulate termination by suppressing future displays
+        item.risk_level = 'Low';
+        item.status = 'TERMINATED';
+        item.recommended_action = 'Process manually terminated/quarantined';
+        item.isIgnored = true;
+        item.isMonitored = false;
+        
+        const tr = document.getElementById(`row-main-${item.id}`);
+        if(tr) tr.style.opacity = '0.3';
+        
+        alert(`Simulated: Process ${item.process} has been isolated and terminated.`);
+        updateRowDOM(item);
     } else if (actionType === 'ignore') {
         const key = `${item.system_id}_${item.process}`;
         if (state.monitored[key]) delete state.monitored[key];
@@ -509,13 +536,18 @@ function createRow(item) {
         monitorBtnHtml = `<button class="btn-ghost" disabled style="opacity:0.6; cursor:not-allowed; border-color:var(--neon-cyan); color:var(--neon-cyan);">Scanning...</button>`;
     }
 
+    if (item.status === 'HIGH RISK ANOMALY') {
+        monitorBtnHtml += `<button class="btn-ghost" style="color:var(--danger-red); border-color:var(--danger-red);" onclick="handleActionClick(event, 'terminate', '${item.id}')"><i class="fa-solid fa-skull"></i> Terminate</button>`;
+    }
+
     tr.innerHTML = `
         <td style="position:static;">${alignHtml}<i class="fa-solid fa-server" style="color: #6366F1; margin-right: 6px;"></i> ${item.system_id}</td>
         <td style="font-family:monospace; font-weight:600; color: #fff;">${iconHtml} ${item.process} ${badgesHtml}</td>
         <td style="color: var(--text-muted)">${item.pid}</td>
+        <td><strong>${item.cpu}%</strong> / ${item.memory}MB</td>
+        <td style="font-family:monospace; color:var(--neon-cyan);">${item.anomaly_score !== undefined ? item.anomaly_score : '--'}</td>
         <td>${statusHtml}</td>
         <td style="color:rgba(255,255,255,0.8); font-size:13px; line-height:1.4;">${item.reason}</td>
-        <td style="color:rgba(255,255,255,0.8); font-size:13px;">${item.recommended_action}</td>
         <td>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button class="btn-action" onclick="handleActionClick(event, 'details', '${item.id}')">View Details</button>
@@ -727,14 +759,19 @@ window.openSidePanel = function (processObj) {
     }
 
     // Medium / High Risk rendering or Deep Analysis result
-    const features = ['CPU Usage', 'Memory Alloc', 'Net Outbound', 'Syscalls', 'Thread Count'];
-    const importance = [
+    let features = ['CPU Usage', 'Memory Alloc', 'Net Outbound', 'Syscalls', 'Thread Count'];
+    let importance = [
         processObj.cpu > 70 ? 80 : 30,
         processObj.memory > 1500 ? 70 : 40,
         Math.floor(Math.random() * 60 + 20),
         Math.floor(Math.random() * 40 + 10),
         Math.floor(Math.random() * 30 + 10)
     ];
+    
+    if (processObj.xai_explanation) {
+        features = Object.keys(processObj.xai_explanation);
+        importance = features.map(f => processObj.xai_explanation[f].contribution);
+    }
 
     const isHigh = processObj.risk_level === 'High';
     const isSafeDeepAnalysis = hasDeepAnalysis && state.monitored[key].status === 'Safe';

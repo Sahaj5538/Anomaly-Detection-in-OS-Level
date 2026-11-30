@@ -24,7 +24,7 @@ except ImportError:
 RAW_CSV = "../data/process_data.csv"
 FINAL_CSV = "../data/clean_process_data.csv"
 WINDOW_MINUTES = 10
-TIME_WINDOW = "10S"
+TIME_WINDOW = "10s"
 CHUNK_SIZE = 10000
 
 # =========================

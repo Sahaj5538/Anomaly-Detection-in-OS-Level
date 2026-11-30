@@ -1,0 +1,5 @@
+anomaly_type,Total,Detected,Missed,Recall
+CPU Spike,7,2,5,0.2857142857142857
+Child Process Spike,6,0,6,0.0
+Combined Resource Spike,8,8,0,1.0
+Memory Growth,9,9,0,1.0

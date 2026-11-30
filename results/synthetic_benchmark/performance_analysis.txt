@@ -1,0 +1,62 @@
+
+ISOLATION FOREST PERFORMANCE ANALYSIS
+=====================================
+
+Evaluation: Synthetic anomaly benchmark
+Random State: 42
+Contamination: 0.02
+Total Test Samples: 302
+
+CLASSIFICATION PERFORMANCE
+--------------------------
+Accuracy          : 95.36%
+Precision         : 86.36%
+Recall            : 63.33%
+F1-Score          : 73.08%
+Balanced Accuracy : 81.12%
+Specificity       : 98.90%
+ROC-AUC           : 0.9827
+Average Precision : 0.8855
+
+CONFUSION MATRIX ANALYSIS
+-------------------------
+True Negatives  : 269
+False Positives : 3
+False Negatives : 11
+True Positives  : 19
+
+False Positive Rate : 1.10%
+False Negative Rate : 36.67%
+
+INTERPRETATION
+--------------
+The model correctly classified 95.36%
+of the synthetic benchmark samples.
+
+It detected 19 out of 30 injected
+anomalies and missed 11.
+
+A total of 3 unmodified baseline samples
+were classified as anomalous.
+
+The anomaly F1-score is 73.08%.
+
+LIMITATIONS
+-----------
+These results represent a synthetic benchmark.
+
+Unmodified process samples are assumed normal,
+but their true status has not been verified.
+
+The benchmark uses corrected feature engineering
+and a separately trained Isolation Forest.
+
+These results do not establish the accuracy
+of the existing deployed model or its ability
+to detect real-world malicious processes.
+
+Investigate false alarms and calibrate the threshold using validation data.
+
+Investigate missed anomaly types and improve feature representation.
+
+Accuracy may overstate performance because of class imbalance.
